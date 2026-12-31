@@ -1,0 +1,22 @@
+@LujProj_HostAddress = http://localhost:5048
+
+GET {{LujProj_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
+
+POST {{LujProj_HostAddress}}/api/documents/generate
+Content-Type: application/json
+
+{
+  "teacherName": "Amy Elsner",
+  "year": "2026",
+  "doctor": "Dr. Morgan Lee",
+  "teacherId": "ST-1001",
+  "date": "2026-12-12T00:00:00+03:00",
+  "mainLink": "https://drive.google.com/drive/folders/example",
+  "links": {
+    "{{Link_1_1_1}}": "https://drive.google.com/file/d/example/view",
+    "{{Link_1_1_2}}": "https://docs.google.com/document/d/example/edit"
+  }
+}

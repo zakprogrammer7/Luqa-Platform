@@ -1,0 +1,60 @@
+name: luqa-platform
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: lujproj
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "lujproj"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # Saves a copy of the database in ./backups every day.
+  backup:
+    image: postgres:18
+    environment:
+      PGPASSWORD: postgres
+    volumes:
+      - ./backups:/backups
+    entrypoint:
+      - bash
+      - -c
+      - |
+        while true; do
+          file=/backups/luqa-$$(date +%F_%H%M).sql
+          pg_dump -h db -U postgres -d lujproj --no-owner --no-privileges -f "$$file.tmp" && mv "$$file.tmp" "$$file"
+          sleep 86400
+        done
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    environment:
+      ConnectionStrings__PostgreSql: Host=db;Port=5432;Database=lujproj;Username=postgres;Password=postgres
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    ports:
+      # Only this computer can open the platform: it has student passwords and no HTTPS.
+      - "127.0.0.1:4300:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  # External, so "docker compose down -v" cannot delete the database.
+  db-data:
+    external: true
+    name: luqa-platform-db
