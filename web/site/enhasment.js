@@ -240,8 +240,37 @@ async function openStudentsPage() {
   list.loading = true;
   list.error = '';
   root.innerHTML = `
-    <div class="ph"><div><h1>${T('Students')}</h1><p>${T('Select a student to manage their profile, files, and tasks.')}</p></div>
-      <div class="ph-actions"><button class="btn btn-g" data-act="add">+ ${T('Add student')}</button></div></div>
+    <div class="ph">
+
+    <div><h1>${T('Students')}</h1><p>${T('Select a student to manage their profile, files, and tasks.')}</p></div>
+    <div style="
+        display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+">
+   
+
+      <div class="ph-actions"><button class="btn btn-g" data-act="add">+ ${T('Add student')}</button></div>
+
+      <div class="ph-actions"><button class="btn btn-g" id="backupBtn" class="btn-backup" onclick="downloadBackup()">  ${T('Backup')}</button></div>
+
+
+      <div class="ph-actions ">
+      <input type="file" id="restoreFile" accept=".sql,.dump,.backup" style="display:none" onchange="restoreDatabase(event)" />
+      <div class=ph-actions>
+      <button id="restoreBtn" class="btn-restore btn btn-g" onclick="document.getElementById('restoreFile').click()">
+  ${T('Restore')}
+</button>
+
+      
+      </div>
+
+      
+      
+      </div>
+ </div>
+      </div>
     <div class="tb"><input type="text" id="en-search" value="${esc(list.searchTerm)}" placeholder="${T('Search by name, username, or academic ID')}" aria-label="${T('Search by name, username, or academic ID')}">
       <span class="b b-t" id="en-count"></span></div>
     <div id="en-list"></div>`;
@@ -1040,7 +1069,7 @@ function openFirstPage() {
   const first = PAGES.find(can);
   if (first) { tabOf(first).click(); return; }
   document.querySelectorAll('.pg').forEach((item) => item.classList.remove('show'));
-  toast.warning('لا توجد صفحات متاحة لك', 'اطلب من المدير الأساسي إعطاءك صلاحية.');
+  toast.warning('لا توجد صفحات متاحة لك', 'اطلب من الادمن الأساسي إعطاءك صلاحية.');
 }
 
 // ── Admins page, for the base admin only ────────────────
@@ -1052,8 +1081,8 @@ async function openAdminsPage() {
   document.querySelectorAll('.ov[data-en]').forEach((item) => item.remove());
   showPage('pg-admins');
   setSubActive('pg-admins');
-  adminsRoot.innerHTML = `<div class="ph"><div><h1>المدراء</h1><p>أضف مديراً واختر الصفحات التي يمكنه فتحها.</p></div>
-      <div class="ph-actions"><button class="btn btn-g" data-admin="add">+ إضافة مدير</button></div></div>
+  adminsRoot.innerHTML = `<div class="ph"><div><h1>الأدمن</h1><p>أضف ادمن واختر الصفحات التي يمكنه فتحها.</p></div>
+      <div class="ph-actions"><button class="btn btn-g" data-admin="add">+ إضافة ادمن</button></div></div>
     <div id="ad-list"><p class="en-empty" role="status">جارٍ التحميل...</p></div>`;
   try {
     admins = await api('GET', '/admins', undefined, { fallback: 'The admins could not be loaded.' });
@@ -1067,20 +1096,20 @@ function drawAdmins() {
   if (!box) return;
   box.innerHTML = `<div class="tbl-wrap"><div class="en-scroll"><table class="tbl"><thead><tr><th>${T('Username')}</th><th>الصفحات</th><th>${T('Actions')}</th></tr></thead><tbody>
     ${admins.map((item) => `<tr><td><b dir="auto">${esc(item.username)}</b></td>
-      <td>${item.isBase ? '<span class="b b-g">المدير الأساسي: كل الصفحات</span>' : item.pages.map((name) => `<span class="b b-gr">${esc(tabOf(name)?.textContent ?? name)}</span>`).join(' ') || 'لا يوجد'}</td>
+      <td>${item.isBase ? '<span class="b b-g">الادمن الأساسي: كل الصفحات</span>' : item.pages.map((name) => `<span class="b b-gr">${esc(tabOf(name)?.textContent ?? name)}</span>`).join(' ') || 'لا يوجد'}</td>
       <td><div class="row-acts"><button data-admin="edit" data-id="${item.id}" aria-label="${T('Edit {name}', { name: item.username })}">${T('Edit')}</button>
         ${item.isBase ? '' : `<button class="en-del" data-admin="delete" data-id="${item.id}" aria-label="${T('Delete {name}', { name: item.username })}">${T('Delete')}</button>`}</div></td></tr>`).join('')}
     </tbody></table></div></div>`;
 }
 
 function openAdminForm(admin) {
-  const title = admin ? 'تعديل المدير' : 'إضافة مدير';
+  const title = admin ? 'تعديل الادمن' : 'إضافة ادمن';
   const { overlay, close } = openDialog(`<form class="modal" role="dialog" aria-modal="true" aria-label="${title}">
     <div class="mhdr"><h2>${title}</h2><button type="button" class="mclose" data-close aria-label="${T('Close')}">✕</button></div>
     <div class="mbody"><div class="en-form-error"></div>
       ${field('Username', 'username', { value: admin?.username, required: true, attrs: 'dir="auto" maxlength="100" autocomplete="off"' })}
       ${field(admin ? 'New password' : 'Password', 'password', { type: 'password', required: !admin, attrs: 'dir="ltr" minlength="8" maxlength="256" autocomplete="new-password"', note: `<small>${admin ? 'اترك الحقل فارغاً للإبقاء على كلمة المرور الحالية.' : '8 أحرف على الأقل.'}</small>` })}
-      ${admin?.isBase ? '<p class="en-hint">المدير الأساسي يفتح كل الصفحات دائماً، ولا يمكن حذفه.</p>' : `<fieldset class="en-checks"><legend>الصفحات المسموحة</legend>${PAGES.map((name) => `
+      ${admin?.isBase ? '<p class="en-hint">الادمن الأساسي يفتح كل الصفحات دائماً، ولا يمكن حذفه.</p>' : `<fieldset class="en-checks"><legend>الصفحات المسموحة</legend>${PAGES.map((name) => `
         <label class="ms-opt"><input type="checkbox" name="pages" value="${name}" ${admin?.pages.includes(name) ? 'checked' : ''}> ${esc(tabOf(name).textContent)}</label>`).join('')}</fieldset>`}</div>
     <div class="mftr"><button type="button" class="btn btn-gh" data-close>${T('Cancel')}</button><button class="btn btn-g" type="submit">${admin ? T('Save changes') : 'إضافة'}</button></div></form>`);
   overlay.dataset.en = '1';
@@ -1099,7 +1128,7 @@ function openAdminForm(admin) {
       delete overlay.dataset.busy;
       close();
       drawAdmins();
-      toast.success('تم حفظ المدير', esc(saved.username));
+      toast.success('تم حفظ الادمن', esc(saved.username));
     } catch (error) {
       overlay.querySelector('.en-form-error').innerHTML = errorBox(error.message);
     } finally {
@@ -1110,8 +1139,8 @@ function openAdminForm(admin) {
 }
 
 function openAdminDelete(admin) {
-  const { overlay, close } = openDialog(`<div class="cdlg" role="dialog" aria-modal="true" aria-label="حذف المدير">
-    <div class="ch"><h3>حذف المدير</h3><p>هل تريد حذف <bdi>${esc(admin.username)}</bdi>؟ لن يستطيع الدخول بعد ذلك.</p><div class="en-form-error"></div></div>
+  const { overlay, close } = openDialog(`<div class="cdlg" role="dialog" aria-modal="true" aria-label="حذف الادمن">
+    <div class="ch"><h3>حذف الادمن</h3><p>هل تريد حذف <bdi>${esc(admin.username)}</bdi>؟ لن يستطيع الدخول بعد ذلك.</p><div class="en-form-error"></div></div>
     <div class="cf"><button class="btn btn-gh" data-close>${T('Cancel')}</button><button class="btn btn-r" data-ok>${T('Delete')}</button></div></div>`);
   overlay.dataset.en = '1';
   const button = overlay.querySelector('[data-ok]');
@@ -1144,7 +1173,7 @@ function showSignIn(state, notice = '') {
   document.querySelector('.stage').inert = true;
   document.getElementById('lq-user').hidden = true;
   signInBox.hidden = false;
-  signInBox.innerHTML = `<form class="card lq-box" id="lq-form">${boxTop()}<h1>${first ? 'إنشاء المدير الأول' : 'تسجيل الدخول'}</h1>
+  signInBox.innerHTML = `<form class="card lq-box" id="lq-form">${boxTop()}<h1>${first ? 'إنشاء الادمن الأول' : 'تسجيل الدخول'}</h1>
     <p>${first ? 'اختر اسم مستخدم وكلمة مرور للدخول إلى لُقى. احفظ كلمة المرور في مكان آمن.' : 'أدخل اسم المستخدم وكلمة المرور.'}</p>
     <div id="lq-error">${errorBox(notice)}</div>
     <div class="fr"><label for="lq-username">${T('Username')}</label><input id="lq-username" required maxlength="100" dir="auto" autocomplete="username"></div>
@@ -1322,9 +1351,10 @@ root.addEventListener('keydown', (event) => {
 // Collected files live only in this page.
 window.addEventListener('beforeunload', (event) => { if (run?.active || run?.planReady) event.preventDefault(); });
 
-document.getElementById('en-home').addEventListener('click', (event) => { event.preventDefault(); go('#/students'); });
+// document.getElementById('en-home').addEventListener('click', (event) => { event.preventDefault(); go('#/students'); });
 document.querySelector('[data-sub=pg-management]').addEventListener('click', () => go('#/students'));
 document.querySelector('[data-sub=pg-reports]').addEventListener('click', () => go('#/actions'));
 document.querySelector('[data-sub=pg-admins]').addEventListener('click', () => go('#/admins'));
 window.addEventListener('hashchange', route);
 void checkSession();
+window.saveBlob = saveBlob;

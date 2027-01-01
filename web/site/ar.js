@@ -124,7 +124,8 @@ export const ar = {
   'The QRTA site took too long to answer.': 'تأخر موقع QRTA في الرد.',
   'No submitted files were found in the open course tabs.': 'لم يتم العثور على ملفات مسلّمة في تبويبات المساقات المفتوحة.',
   'A QRTA course tab was closed or reloaded. Keep the tabs open and try again.': 'أُغلق أحد تبويبات المساقات أو أُعيد تحميله. أبقِ التبويبات مفتوحة وحاول مرة أخرى.',
-
+'Backup': 'نسخة احتياطية',
+'Restore': 'استعادة نسخة',
   'Slow upload (backup)': 'رفع بطيء (احتياط)',
   'Upload to Drive': 'رفع إلى Drive',
   'Edit': 'تعديل',

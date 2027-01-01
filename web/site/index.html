@@ -399,6 +399,8 @@ html,body{height:100%;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;col
   <div class="lsub" id="admSubTabs" style="display:flex;">
     <button class="lstab vis active" data-sub="pg-management">الطلاب</button>
     <button class="lstab vis" data-sub="pg-reports">إجراءات</button>
+        <button class="lstab vis" data-sub="pg-admins">الأدمن</button>
+
     <button class="lstab vis" data-sub="pg-dashboard">1</button>
     <button class="lstab vis" data-sub="pg-m365">2</button>
     <button class="lstab vis" data-sub="pg-delegation">3</button>
@@ -406,8 +408,7 @@ html,body{height:100%;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;col
     <button class="lstab vis" data-sub="pg-automation">5</button>
     <button class="lstab vis" data-sub="pg-admin">6</button>
     <button class="lstab vis" data-sub="pg-backup">7</button>
-    <button class="lstab vis" data-sub="pg-support">8</button>
-    <button class="lstab" data-sub="pg-admins">المدراء</button>
+    <button class="lstab " data-sub="pg-support">8</button>
   </div>
   <div class="lq-user" id="lq-user" hidden><bdi id="lq-name"></bdi><button class="lstab vis" id="lq-out">تسجيل الخروج</button></div>
 </div>
@@ -495,18 +496,6 @@ html,body{height:100%;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;col
   <div class="topbar"><div class="logo"><span class="ring"></span>الطلاب</div>
   </div>
   <div class="layout">
-    <div class="sidebar">
-      <a class="si active" id="en-home" href="#/students">الطلاب</a>
-      <div class="sdiv"></div>
-      <div class="ss">تواصل مع لُقى</div>
-      <div class="lq-contact">
-        <a href="https://wa.me/962776341376" target="_blank" rel="noopener">واتساب: <bdi>0776341376</bdi></a>
-        <a href="tel:+962772705424">اتصال: <bdi>0772705424</bdi></a>
-        <a href="tel:+962771618925">اتصال: <bdi>0771618925</bdi></a>
-        <a href="https://www.instagram.com/luqa_project/" target="_blank" rel="noopener">إنستغرام: <bdi>@luqa_project</bdi></a>
-        <span>إربد، مجمع الرؤيا، الطابق الثاني</span>
-      </div>
-    </div>
     <div class="main" id="enhasment-main"></div>
   </div>
 </div>
@@ -615,7 +604,7 @@ html,body{height:100%;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;col
 <!-- ══════════════════ APP MONITORING ══════════════════ -->
 
 <div class="pg" id="pg-admins">
-  <div class="topbar"><div class="logo"><span class="ring"></span>المدراء</div></div>
+  <div class="topbar"><div class="logo"><span class="ring"></span>الأدمن</div></div>
   <div class="main" id="admins-main"></div>
 </div>
 
@@ -3135,6 +3124,108 @@ rejectPending = function(i){
 // ═══════════════════════════════════════════════════════
 //  INIT
 // ═══════════════════════════════════════════════════════
+
+
+
+ const statusEl = document.getElementById('status');
+    const backupBtn = document.getElementById('backupBtn');
+    const restoreBtn = document.getElementById('restoreBtn');
+
+  
+    // async function downloadBackup() {
+    //   try {
+    //     const res = await fetch('/api/db/backup', { method: 'GET' });
+    //     if (!res.ok) throw new Error('فشل تنزيل النسخة الاحتياطية');
+
+    //     const blob = await res.blob();
+    //     const url = URL.createObjectURL(blob);
+    //     const a = document.createElement('a');
+    //     const date = new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '');
+    //     a.href = url;
+    //     a.download = `lujproj_${date}.sql`;
+    //     document.body.appendChild(a);
+    //     a.click();
+    //     a.remove();
+
+    //       setTimeout(() => URL.revokeObjectURL(url), 60000);
+
+    // toast.success('Backup Started', 'تم تجهيز النسخة الاحتياطية وبدء التنزيل.');
+    //   } catch (err) {
+    //     toast.error('Backup Download Failed', err.message);
+    //   }
+    // }
+
+    async function downloadBackup() {
+  try {
+    const res = await fetch('/api/db/backup', { method: 'GET' });
+    if (!res.ok) throw new Error('فشل تنزيل النسخة الاحتياطية');
+
+    const blob = await res.blob();
+    const date = new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '');
+    const fileName = `lujproj_${date}.sql`;
+
+    if (typeof window.showSaveFilePicker === 'function') {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: fileName,
+        types: [{ description: 'SQL Backup', accept: { 'application/sql': ['.sql'] } }],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+    } else {
+      saveBlob(blob, fileName);
+    }
+
+    toast.success('تنزيل النسخة الاحتياطية', 'تم حفظ النسخة الاحتياطية بنجاح.');
+  } catch (err) {
+    if (err?.name === 'AbortError') return; // المستخدم ألغى نافذة الحفظ
+    toast.error('تنزيل النسخة الاحتياطية فشل', err.message);
+  }
+}
+
+
+    function triggerRestore() {
+      const ok = confirm('تحذير: الاسترداد سيستبدل البيانات الحالية في lujproj. هل أنت متأكد؟');
+      if (!ok) return;
+      document.getElementById('restoreFile').click();
+    }
+
+async function restoreDatabase(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const ok = confirm(`تحذير: سيتم استبدال البيانات الحالية في lujproj بالملف:\n${file.name}\n\nهل أنت متأكد؟`);
+  if (!ok) {
+    event.target.value = '';
+    return;
+  }
+
+  try {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const res = await fetch('/api/db/restore', {
+      method: 'POST',
+      body: formData
+    });
+
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(text || 'فشل استرداد قاعدة البيانات');
+    }
+
+    toast.success('استرداد قاعدة البيانات', 'تم استرداد قاعدة البيانات بنجاح.');
+  } catch (err) {
+    toast.error('فشل استرداد قاعدة البيانات', err.message);
+  } finally {
+    event.target.value = '';
+  }
+}
+
+
+
+
+
 initPage('pg-m365');
 initPage('pg-delegation');
 initPage('pg-workflow');
