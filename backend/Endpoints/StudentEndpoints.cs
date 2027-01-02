@@ -34,6 +34,10 @@ public static class StudentEndpoints
                 student.Notes,
                 student.Balance,
                 student.FilesFolderUrl,
+                student.GoogleDriveUrl,
+                student.Qualifications,
+                student.Experiences,
+                student.Courses,
                 student.Email,
                 student.Password,
                 student.Procedures.Select(item => item.Id).OrderBy(id => id).ToList()))
@@ -74,6 +78,7 @@ public static class StudentEndpoints
     {
         var errors = ApiValidation.Validate(request) ?? new Dictionary<string, string[]>(StringComparer.Ordinal);
         ApiValidation.AddHttpUrlError(errors, nameof(request.FilesFolderUrl), request.FilesFolderUrl, required: false);
+        ApiValidation.AddHttpUrlError(errors, nameof(request.GoogleDriveUrl), request.GoogleDriveUrl, required: false);
         if (errors.Count > 0)
         {
             return TypedResults.ValidationProblem(errors);
@@ -101,6 +106,10 @@ public static class StudentEndpoints
             Notes = NormalizeOptional(request.Notes),
             Balance = request.Balance,
             FilesFolderUrl = NormalizeOptional(request.FilesFolderUrl),
+            GoogleDriveUrl = NormalizeOptional(request.GoogleDriveUrl),
+            Qualifications = NormalizeOptional(request.Qualifications),
+            Experiences = NormalizeOptional(request.Experiences),
+            Courses = NormalizeOptional(request.Courses),
             Password = request.Password,
         };
         db.Students.Add(student);
@@ -125,6 +134,7 @@ public static class StudentEndpoints
     {
         var errors = ApiValidation.Validate(request) ?? new Dictionary<string, string[]>(StringComparer.Ordinal);
         ApiValidation.AddHttpUrlError(errors, nameof(request.FilesFolderUrl), request.FilesFolderUrl, required: false);
+        ApiValidation.AddHttpUrlError(errors, nameof(request.GoogleDriveUrl), request.GoogleDriveUrl, required: false);
         if (errors.Count > 0)
         {
             return TypedResults.ValidationProblem(errors);
@@ -156,6 +166,26 @@ public static class StudentEndpoints
         student.Notes = NormalizeOptional(request.Notes);
         student.Balance = request.Balance;
         student.FilesFolderUrl = NormalizeOptional(request.FilesFolderUrl);
+        if (request.GoogleDriveUrl is not null)
+        {
+            student.GoogleDriveUrl = NormalizeOptional(request.GoogleDriveUrl);
+        }
+
+        if (request.Qualifications is not null)
+        {
+            student.Qualifications = NormalizeOptional(request.Qualifications);
+        }
+
+        if (request.Experiences is not null)
+        {
+            student.Experiences = NormalizeOptional(request.Experiences);
+        }
+
+        if (request.Courses is not null)
+        {
+            student.Courses = NormalizeOptional(request.Courses);
+        }
+
         if (!string.IsNullOrWhiteSpace(request.Password))
         {
             student.Password = request.Password;

@@ -377,7 +377,15 @@ html,body{height:100%;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;col
 #pg-management .main{overflow:visible;}
 }
 </style>
+<link rel="icon" type="image/jpeg" href="luqa-logo.jpg">
 <link rel="stylesheet" href="enhasment.css">
+<link rel="stylesheet" href="portfolio.css">
+<link rel="stylesheet" href="preferences.css">
+<script>
+try {
+  if (localStorage.getItem('luqa-theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+} catch {}
+</script>
 </head>
 <body>
 
@@ -395,7 +403,7 @@ html,body{height:100%;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;col
 </div>
 
 <div class="lbar">
-  <div class="lbrand"><img src="data:image/jpeg;base64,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" alt="شعار لُقى">لُقى</div>
+  <div class="lbrand"><img src="luqa-logo.jpg" alt="شعار لُقى">لُقى</div>
   <div class="lsub" id="admSubTabs" style="display:flex;">
     <button class="lstab vis active" data-sub="pg-management">الطلاب</button>
     <button class="lstab vis" data-sub="pg-reports">إجراءات</button>
@@ -410,7 +418,7 @@ html,body{height:100%;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;col
     <button class="lstab vis" data-sub="pg-backup">7</button>
     <button class="lstab " data-sub="pg-support">8</button>
   </div>
-  <div class="lq-user" id="lq-user" hidden><bdi id="lq-name"></bdi><button class="lstab vis" id="lq-out">تسجيل الخروج</button></div>
+  <div class="lq-user" id="lq-user" hidden><bdi id="lq-name"></bdi><button class="lstab vis" id="lq-preferences" type="button">الإعدادات</button><button class="lstab vis" id="lq-out">تسجيل الخروج</button></div>
 </div>
 
 <div class="lq-login" id="lq-login"></div>
@@ -758,7 +766,7 @@ let monitors = [
 // ═══════════════════════════════════════════════════════
 //  LAUNCHER
 // ═══════════════════════════════════════════════════════
-document.querySelectorAll('.lstab').forEach(btn=>{
+document.querySelectorAll('.lstab[data-sub]').forEach(btn=>{
   btn.addEventListener('click',()=>{
     setSubActive(btn.dataset.sub);
     showPage(btn.dataset.sub);
@@ -2992,6 +3000,8 @@ function notify({ type='info', title='', msg='', duration=DEFAULT_DURATION, acti
   /* Build HTML */
   const el = document.createElement('div');
   el.className = 'notif';
+  el.dataset.type = type;
+  el.setAttribute('role', type === 'error' ? 'alert' : 'status');
   el.id = id;
   el.style.borderLeftColor = cfg.border;
 
@@ -3006,7 +3016,7 @@ function notify({ type='info', title='', msg='', duration=DEFAULT_DURATION, acti
         <div class="notif-title">${title}</div>
         ${msg ? `<div class="notif-sub">${msg}</div>` : ''}
       </div>
-      <button class="notif-x" title="Dismiss">✕</button>
+      <button class="notif-x" title="إغلاق الإشعار" aria-label="إغلاق الإشعار">✕</button>
     </div>
     ${actHtml}
     <div class="notif-prog-track">

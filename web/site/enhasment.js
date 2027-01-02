@@ -2,6 +2,7 @@
 // Plain JavaScript. The data comes from the same API and the same browser extension as before.
 import { DrivePlan, cleanFolderName, splitLinks } from './drive-plan.model.js';
 import { ar } from './ar.js';
+import { mountPortfolio, portfolioFieldHints } from './portfolio.js';
 
 const root = document.getElementById('enhasment-main');
 const actionsRoot = document.getElementById('actions-main');
@@ -85,6 +86,7 @@ async function errorMessage(response, fallback) {
 const loadStudent = (id) => api('GET', `/students/${id}`, undefined, { fallback: 'Student information could not be loaded.' });
 // The procedures in the database. The one with this code is finished by the upload to OneDrive.
 const ASSESSMENT = 'assessment';
+const isPortfolio = procedure => procedure?.name === 'إنشاء مهمة الإنجاز';
 let procedures = [];
 async function loadProcedures() {
   procedures = await api('GET', '/procedures', undefined, { fallback: 'The procedures could not be loaded.' });
@@ -150,7 +152,7 @@ function openDialog(html) {
 const field = (label, name, { value = '', type = 'text', required = false, attrs = '', note = '', wide = false } = {}) => `
   <div class="fr${wide ? ' en-wide' : ''}"><label for="en-${name}">${T(label)}${required ? ' <span class="en-req" aria-hidden="true">*</span>' : ''}</label>
   ${type === 'textarea'
-    ? `<textarea id="en-${name}" name="${name}" rows="3" dir="auto" maxlength="4000">${esc(value)}</textarea>`
+    ? `<textarea id="en-${name}" name="${name}" rows="3" dir="auto" maxlength="4000" ${attrs}>${esc(value)}</textarea>`
     : `<input id="en-${name}" name="${name}" type="${type}" value="${esc(value)}" ${required ? 'required' : ''} ${attrs || 'dir="auto"'}>`}
   ${note}</div>`;
 
@@ -171,6 +173,13 @@ function studentFields(student) {
       note: editing ? `<small id="en-balance-sum" dir="ltr"></small>` : '',
     })}
     ${field('Files folder URL', 'filesFolderUrl', { value: student?.filesFolderUrl, type: 'url', attrs: 'dir="ltr"' })}
+    ${field('رابط Google Drive', 'googleDriveUrl', { value: student?.googleDriveUrl, type: 'url', attrs: 'dir="ltr" maxlength="2048"' })}
+    ${field('المؤهلات', 'qualifications', { value: student?.qualifications, type: 'textarea', attrs: 'aria-describedby="en-hint-qualifications"',
+      note: `<small id="en-hint-qualifications">${portfolioFieldHints.qualifications}</small>` })}
+    ${field('الخبرات', 'experiences', { value: student?.experiences, type: 'textarea', attrs: 'aria-describedby="en-hint-experiences"',
+      note: `<small id="en-hint-experiences">${portfolioFieldHints.experiences}</small>` })}
+    ${field('الدورات', 'courses', { value: student?.courses, type: 'textarea', attrs: 'aria-describedby="en-hint-courses"',
+      note: `<small id="en-hint-courses">${portfolioFieldHints.courses}</small>` })}
     ${field('Notes', 'notes', { value: student?.notes, type: 'textarea', wide: true })}
   </div>`;
 }
@@ -184,12 +193,13 @@ let visit = 0;
 function route() {
   if (!signedIn) return;
   if (location.hash === '#/admins' && session.isBase) { openAdminsPage(); return; }
-  const match = /^#(?:\/actions\/(\d+))?\/students(?:\/(\d+)(\/drive-plan)?)?$/.exec(location.hash);
+  const match = /^#(?:\/actions\/(\d+))?\/students(?:\/(\d+)(\/(?:drive-plan|portfolio))?)?$/.exec(location.hash);
   const action = location.hash === '#/actions' || !!(match?.[1] && match[2]);
   const id = match?.[2] ? Number(match[2]) : null;
   const procedureId = action && match ? Number(match[1]) : null;
+  if (match?.[3] === '/portfolio' && !action) { go(`#/students/${id}`); return; }
   if (!can(action ? 'procedures' : 'students')) { openFirstPage(); return; }
-  page = { name: match?.[3] ? 'plan' : id ? 'student' : action ? 'actions' : 'students', id, procedureId, base: action ? `#/actions/${procedureId}/students` : '#/students', back: action ? '#/actions' : '#/students' };
+  page = { name: match?.[3] === '/portfolio' ? 'portfolio' : match?.[3] ? 'plan' : id ? 'student' : action ? 'actions' : 'students', id, procedureId, base: action ? `#/actions/${procedureId}/students` : '#/students', back: action ? '#/actions' : '#/students' };
   visit++;
   document.querySelectorAll('.ov[data-en]').forEach((item) => item.remove());
   const tab = action ? 'pg-reports' : 'pg-management';
@@ -203,7 +213,7 @@ function route() {
   actionsRoot.scrollTop = 0;
   if (page.name === 'actions') openActionsPage();
   else if (page.name === 'plan') openPlanPage();
-  else if (page.name === 'student') openStudentPage();
+  else if (page.name === 'student' || page.name === 'portfolio') openStudentPage();
   else openStudentsPage();
 }
 const go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
@@ -330,7 +340,7 @@ function drawList() {
 function openAddDialog() {
   const { overlay, close } = openDialog(`<form class="modal wide" role="dialog" aria-modal="true" aria-label="${T('Add student')}">
     <div class="mhdr"><h2>${T('Add student')}</h2><button type="button" class="mclose" data-close aria-label="${T('Close')}">✕</button></div>
-    <div class="mbody"><div class="en-form-error"></div>${studentFields(null)}</div>
+    <div class="mbody">${studentFields(null)}</div>
     <div class="mftr"><button type="button" class="btn btn-gh" data-close>${T('Cancel')}</button><button class="btn btn-g" type="submit">${T('Create student')}</button></div></form>`);
   overlay.dataset.en = '1';
   overlay.querySelector('form').addEventListener('submit', async (event) => {
@@ -339,8 +349,6 @@ function openAddDialog() {
     overlay.dataset.busy = '1';
     const button = event.target.querySelector('[type=submit]');
     button.disabled = true;
-    const problem = overlay.querySelector('.en-form-error');
-    problem.innerHTML = '';
     try {
       const student = await api('POST', '/students', readForm(event.target), { fallback: 'The student could not be created.' });
       list.students = [student, ...list.students];
@@ -351,8 +359,7 @@ function openAddDialog() {
       drawList();
       toast.success(T('Student added'), esc(student.name));
     } catch (error) {
-      problem.innerHTML = errorBox(error.message);
-      problem.scrollIntoView({ block: 'nearest' });
+      toast.error('تعذّرت إضافة الطالب', T(error.message));
     } finally {
       delete overlay.dataset.busy;
       button.disabled = false;
@@ -362,7 +369,7 @@ function openAddDialog() {
 
 function openDeleteDialog(student) {
   const { overlay, close } = openDialog(`<div class="cdlg" role="dialog" aria-modal="true" aria-label="${T('Delete student')}">
-    <div class="ch"><h3>${T('Delete student')}</h3><p>${T('Delete {name} and all of their files and tasks? This cannot be undone.', { name: student.name })}</p><div class="en-form-error"></div></div>
+    <div class="ch"><h3>${T('Delete student')}</h3><p>${T('Delete {name} and all of their files and tasks? This cannot be undone.', { name: student.name })}</p></div>
     <div class="cf"><button class="btn btn-gh" data-close>${T('Cancel')}</button><button class="btn btn-r" data-ok>${T('Delete student')}</button></div></div>`);
   overlay.dataset.en = '1';
   const button = overlay.querySelector('[data-ok]');
@@ -378,7 +385,7 @@ function openDeleteDialog(student) {
       drawList();
       toast.success(T('Student deleted'), esc(student.name));
     } catch (error) {
-      overlay.querySelector('.en-form-error').innerHTML = errorBox(error.message);
+      toast.error('تعذّر حذف الطالب', T(error.message));
     } finally {
       delete overlay.dataset.busy;
       button.disabled = false;
@@ -387,7 +394,7 @@ function openDeleteDialog(student) {
 }
 
 // ── Student page ────────────────────────────────────────
-let profile = { student: null, editing: false, saveMessage: '', pdfBusy: false, pdfError: '' };
+let profile = { student: null, editing: false, pdfBusy: false, pdfError: '' };
 
 const backLink = (href, label) => `<a class="en-back" href="${href}"><span aria-hidden="true">→</span> ${T(label)}</a>`;
 function loadFailed(message) {
@@ -396,13 +403,21 @@ function loadFailed(message) {
 
 async function openStudentPage() {
   const mine = visit;
-  profile = { student: null, editing: false, saveMessage: '', pdfBusy: false, pdfError: '' };
+  profile = { student: null, editing: false, pdfBusy: false, pdfError: '' };
   root.innerHTML = `<p class="en-empty" role="status">${T('Loading student...')}</p>`;
   try {
     const [student] = await Promise.all([loadStudent(page.id), loadProcedures()]);
     if (mine !== visit) return;
     profile.student = student;
-    drawStudent();
+    if (page.name === 'portfolio') {
+      if (!isPortfolio(procedures.find(item => item.id === page.procedureId))) {
+        go(`${page.base}/${page.id}`);
+        return;
+      }
+      root.innerHTML = `${backLink(`${page.base}/${page.id}`, 'العودة إلى بطاقة الطالب')}
+        <div id="portfolio-main"></div>`;
+      mountPortfolio(root.querySelector('#portfolio-main'), student);
+    } else drawStudent();
   } catch (error) {
     if (mine === visit) loadFailed(error.message);
   }
@@ -413,11 +428,14 @@ function drawStudent() {
   const procedure = procedures.find((item) => item.id === page.procedureId);
   const done = procedures.filter((item) => student.procedureIds.includes(item.id));
   // Collecting files belongs to the assessment; another procedure does not need it.
-  const canImport = !procedure || procedure.code === ASSESSMENT;
+  const canImport = procedure?.code === ASSESSMENT;
   const info = [
     ['Academic ID', student.academicId || t('Not set')], ['Teacher', student.teacherName || t('Not assigned')],
     ['Email address', student.email], ['Username', student.username], ['Password', student.password],
     ['Balance', money(student.balance)], ['Files folder URL', student.filesFolderUrl || t('Not set')],
+    ['رابط Google Drive', student.googleDriveUrl || t('Not set')],
+    ['المؤهلات', student.qualifications || t('Not set')], ['الخبرات', student.experiences || t('Not set')],
+    ['الدورات', student.courses || t('Not set')],
   ];
   root.innerHTML = `${backLink(page.back, page.back === '#/actions' ? 'Back to actions' : 'Back to students')}
     <div class="card en-head"><span class="en-av en-av-big" aria-hidden="true">${initial(student.name)}</span>
@@ -425,23 +443,23 @@ function drawStudent() {
       <div class="kpi en-balance"><div class="kv"><bdi>${money(student.balance)}</bdi></div><div class="kl">${T('Balance')}</div></div></div>
     ${procedure ? `<div class="card en-procedure"><div class="en-grow"><b dir="auto">${esc(procedure.name)}</b>
         ${done.includes(procedure) ? '' : `<p>${procedure.code === ASSESSMENT ? 'يُسجَّل كمُنجز وحده بعد رفع الملفات وأداة التقييم إلى Drive.' : 'عند الانتهاء من هذا الإجراء لهذا الطالب، اضغط «تم الإنجاز».'}</p>`}</div>
+        ${isPortfolio(procedure) ? `<a class="btn btn-n" href="${page.base}/${student.id}/portfolio">فتح ملف الإنجاز</a>` : ''}
         ${done.includes(procedure) ? '<span class="b b-g">✓ مُنجز</span>' : procedure.code === ASSESSMENT ? '' : '<button class="btn btn-g" data-act="done">تم الإنجاز</button>'}</div>` : ''}
     <div class="en-acts">
       ${canImport ? `<button class="btn btn-g" data-act="import">${T('Download files to Drive')}</button>` : ''}
+      ${!page.procedureId ? `<button class="btn btn-gh" data-act="copy-profile">${T('Copy')}</button>` : ''}
       ${profile.editing || !can('students') ? '' : `<button class="btn btn-gh" data-act="edit">${T('Edit information')}</button>`}
-      <button class="btn btn-gh" data-act="pdf" ${profile.pdfBusy ? 'disabled' : ''}>${T('Download PDF')}</button>
+      <button class="btn btn-gh" data-act="pdf" ${profile.pdfBusy ? 'disabled' : ''}>${page.procedureId ? T('Download PDF') : 'طباعة (PDF)'}</button>
     </div>
     ${errorBox(profile.pdfError)}
-    <div id="en-run" aria-live="polite"></div>
+    ${canImport ? '<div id="en-run" aria-live="polite"></div>' : ''}
     ${profile.editing ? `<form class="card" id="en-edit">
         <p class="en-hint">${T('Fields marked with')} <span class="en-req">*</span> ${T('are required.')}</p>
         ${studentFields(student)}
         <fieldset class="en-checks"><legend>الإجراءات المنجزة لهذا الطالب</legend>${procedures.map((item) => `
           <label class="ms-opt"><input type="checkbox" data-procedure="${item.id}" ${student.procedureIds.includes(item.id) ? 'checked' : ''}> <span dir="auto">${esc(item.name)}</span></label>`).join('')}</fieldset>
-        <div class="en-form-error"></div>
         <div class="mftr"><button type="button" class="btn btn-gh" data-act="cancel-edit">${T('Cancel')}</button><button type="submit" class="btn btn-g">${T('Save changes')}</button></div></form>`
-    : `${profile.saveMessage ? `<div class="en-ok" role="status">${T(profile.saveMessage)}</div>` : ''}
-      <div class="en-info">${info.map(([label, value]) => `<div class="card"><span>${T(label)}</span><strong><bdi>${esc(value)}</bdi></strong></div>`).join('')}
+    : `<div class="en-info">${info.map(([label, value]) => `<div class="card"><span>${T(label)}</span><strong><bdi>${esc(value)}</bdi></strong></div>`).join('')}
       <div class="card en-wide"><span>الإجراءات المنجزة</span><div class="en-done">${done.map((item) => `<span class="b b-g" dir="auto">✓ ${esc(item.name)}</span>`).join('') || '<strong>لا يوجد</strong>'}</div></div>
       <div class="card en-wide"><span>${T('Notes')}</span><strong class="en-notes" dir="auto">${student.notes ? esc(student.notes) : T('No notes')}</strong></div></div>`}`;
   if (profile.editing) {
@@ -470,15 +488,15 @@ async function saveStudent(event) {
   if (password) changes.password = password;
   changes.procedureIds = [...form.querySelectorAll('[data-procedure]:checked')].map((box) => Number(box.dataset.procedure));
   button.disabled = true;
-  form.querySelector('.en-form-error').innerHTML = '';
   try {
     const updated = await api('PUT', `/students/${profile.student.id}`, changes, { fallback: 'Student information could not be saved.' });
     if (mine !== visit) return;
-    Object.assign(profile, { student: updated, editing: false, saveMessage: 'Student information saved.' });
+    Object.assign(profile, { student: updated, editing: false });
     drawStudent();
+    toast.success(T('Student information saved.'), esc(updated.name));
   } catch (error) {
     if (mine !== visit) return;
-    form.querySelector('.en-form-error').innerHTML = errorBox(error.message);
+    toast.error('تعذّر حفظ معلومات الطالب', T(error.message));
     button.disabled = false;
   }
 }
@@ -950,7 +968,7 @@ function drawProcedures() {
 function openAddProcedure() {
   const { overlay, close } = openDialog(`<form class="modal" role="dialog" aria-modal="true" aria-label="إضافة إجراء">
     <div class="mhdr"><h2>إضافة إجراء</h2><button type="button" class="mclose" data-close aria-label="${T('Close')}">✕</button></div>
-    <div class="mbody"><div class="en-form-error"></div><div class="fr"><label for="ac-name">اسم الإجراء</label><input id="ac-name" name="name" required maxlength="200" dir="auto"></div></div>
+    <div class="mbody"><div class="fr"><label for="ac-name">اسم الإجراء</label><input id="ac-name" name="name" required maxlength="200" dir="auto"></div></div>
     <div class="mftr"><button type="button" class="btn btn-gh" data-close>${T('Cancel')}</button><button class="btn btn-g" type="submit">إضافة</button></div></form>`);
   overlay.dataset.en = '1';
   overlay.querySelector('form').addEventListener('submit', async (event) => {
@@ -964,8 +982,9 @@ function openAddProcedure() {
       delete overlay.dataset.busy;
       close();
       drawProcedures();
+      toast.success('تمت إضافة الإجراء', esc(event.target.elements.name.value));
     } catch (error) {
-      overlay.querySelector('.en-form-error').innerHTML = errorBox(error.message);
+      toast.error('تعذّرت إضافة الإجراء', T(error.message));
     } finally {
       delete overlay.dataset.busy;
       button.disabled = false;
@@ -997,7 +1016,7 @@ async function openStudentPicker(procedureId) {
     const person = event.target.closest('[data-student]');
     if (!person) return;
     close();
-    go(`#/actions/${procedureId}/students/${person.dataset.student}`);
+    go(`#/actions/${procedureId}/students/${person.dataset.student}${isPortfolio(procedure) ? '/portfolio' : ''}`);
   });
   try {
     const all = await api('GET', '/students', undefined, { fallback: 'Students could not be loaded.' });
@@ -1106,7 +1125,7 @@ function openAdminForm(admin) {
   const title = admin ? 'تعديل الادمن' : 'إضافة ادمن';
   const { overlay, close } = openDialog(`<form class="modal" role="dialog" aria-modal="true" aria-label="${title}">
     <div class="mhdr"><h2>${title}</h2><button type="button" class="mclose" data-close aria-label="${T('Close')}">✕</button></div>
-    <div class="mbody"><div class="en-form-error"></div>
+    <div class="mbody">
       ${field('Username', 'username', { value: admin?.username, required: true, attrs: 'dir="auto" maxlength="100" autocomplete="off"' })}
       ${field(admin ? 'New password' : 'Password', 'password', { type: 'password', required: !admin, attrs: 'dir="ltr" minlength="8" maxlength="256" autocomplete="new-password"', note: `<small>${admin ? 'اترك الحقل فارغاً للإبقاء على كلمة المرور الحالية.' : '8 أحرف على الأقل.'}</small>` })}
       ${admin?.isBase ? '<p class="en-hint">الادمن الأساسي يفتح كل الصفحات دائماً، ولا يمكن حذفه.</p>' : `<fieldset class="en-checks"><legend>الصفحات المسموحة</legend>${PAGES.map((name) => `
@@ -1130,7 +1149,7 @@ function openAdminForm(admin) {
       drawAdmins();
       toast.success('تم حفظ الادمن', esc(saved.username));
     } catch (error) {
-      overlay.querySelector('.en-form-error').innerHTML = errorBox(error.message);
+      toast.error('تعذّر حفظ الأدمن', T(error.message));
     } finally {
       delete overlay.dataset.busy;
       button.disabled = false;
@@ -1140,7 +1159,7 @@ function openAdminForm(admin) {
 
 function openAdminDelete(admin) {
   const { overlay, close } = openDialog(`<div class="cdlg" role="dialog" aria-modal="true" aria-label="حذف الادمن">
-    <div class="ch"><h3>حذف الادمن</h3><p>هل تريد حذف <bdi>${esc(admin.username)}</bdi>؟ لن يستطيع الدخول بعد ذلك.</p><div class="en-form-error"></div></div>
+    <div class="ch"><h3>حذف الادمن</h3><p>هل تريد حذف <bdi>${esc(admin.username)}</bdi>؟ لن يستطيع الدخول بعد ذلك.</p></div>
     <div class="cf"><button class="btn btn-gh" data-close>${T('Cancel')}</button><button class="btn btn-r" data-ok>${T('Delete')}</button></div></div>`);
   overlay.dataset.en = '1';
   const button = overlay.querySelector('[data-ok]');
@@ -1151,8 +1170,9 @@ function openAdminDelete(admin) {
       admins = admins.filter((item) => item.id !== admin.id);
       close();
       drawAdmins();
+      toast.success('تم حذف الأدمن', esc(admin.username));
     } catch (error) {
-      overlay.querySelector('.en-form-error').innerHTML = errorBox(error.message);
+      toast.error('تعذّر حذف الأدمن', T(error.message));
       button.disabled = false;
     }
   });
@@ -1203,6 +1223,58 @@ function showSignIn(state, notice = '') {
   });
 }
 
+function openPreferences() {
+  const { overlay } = openDialog(`<div class="modal lq-preferences" role="dialog" aria-modal="true" aria-label="الإعدادات">
+    <div class="mhdr"><h2>الإعدادات</h2><button type="button" class="mclose" data-close aria-label="إغلاق">✕</button></div>
+    <div class="mbody">
+      <div class="fr"><label for="lq-theme">مظهر الشاشة</label>
+        <select id="lq-theme"><option value="light">فاتح</option><option value="dark">داكن</option></select>
+      </div>
+      ${session.isBase ? `<form id="lq-drive-settings">
+        <div class="fr"><label for="lq-drive-key">مفتاح Google Drive API</label>
+          <input id="lq-drive-key" type="password" dir="ltr" required maxlength="256" autocomplete="off">
+          <small>يُستخدم المفتاح تلقائيًا في مهام الإنجاز لكل الطلاب.</small>
+        </div>
+        <button class="btn btn-g" type="submit">حفظ المفتاح</button>
+      </form>` : ''}
+    </div>
+  </div>`);
+  overlay.dataset.en = '1';
+  const theme = overlay.querySelector('#lq-theme');
+  theme.value = document.documentElement.dataset.theme || 'light';
+  theme.addEventListener('change', () => {
+    document.documentElement.dataset.theme = theme.value;
+    try { localStorage.setItem('luqa-theme', theme.value); } catch { /* Apply the theme for this session. */ }
+  });
+  theme.focus();
+
+  const form = overlay.querySelector('#lq-drive-settings');
+  if (!form) return;
+  const input = form.querySelector('#lq-drive-key');
+  const button = form.querySelector('button');
+  const showStatus = configured => {
+    input.placeholder = configured ? 'تم حفظ مفتاح. أدخل مفتاحًا جديدًا لاستبداله.' : '';
+  };
+  api('GET', '/settings/google-drive')
+    .then(({ configured }) => showStatus(configured))
+    .catch(error => toast.error('تعذّر تحميل إعدادات Google Drive', T(error.message)));
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    button.disabled = true;
+    try {
+      await api('PUT', '/settings/google-drive', { apiKey: input.value.trim() });
+      input.value = '';
+      showStatus(true);
+      toast.success('تم حفظ مفتاح Google Drive', 'سيُستخدم في كل مهام الإنجاز.');
+    } catch (error) {
+      toast.error('تعذّر حفظ مفتاح Google Drive', T(error.message));
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+document.getElementById('lq-preferences').addEventListener('click', openPreferences);
 document.getElementById('lq-out').addEventListener('click', async () => {
   try {
     await api('POST', '/auth/logout');
@@ -1275,15 +1347,17 @@ window.addEventListener('mousemove', endDrag);
 
 // ── Clicks and changes ──────────────────────────────────
 const byId = (id) => list.students.find((item) => item.id === Number(id));
+async function copyStudent(student) {
+  if (await copyText(formatStudentText(student))) toast.success(T('Information copied'), esc(student.name));
+  else toast.error(T('The information could not be copied.'), esc(student.name));
+}
+
 const actions = {
   add: openAddDialog,
   delete: ({ id }) => openDeleteDialog(byId(id)),
   page: ({ page: number }) => { list.first = Number(number) * list.rows; saveListState(); drawList(); },
-  copy: async ({ id }) => {
-    const student = byId(id);
-    if (await copyText(formatStudentText(student))) toast.success(T('Information copied'), esc(student.name));
-    else toast.error(T('The information could not be copied.'), esc(student.name));
-  },
+  copy: ({ id }) => copyStudent(byId(id)),
+  'copy-profile': () => copyStudent(profile.student),
   'list-pdf': async ({ id }) => {
     if (list.pdfId !== null) return;
     list.pdfId = Number(id);
@@ -1292,7 +1366,7 @@ const actions = {
     list.pdfId = null;
     drawList();
   },
-  edit: () => { Object.assign(profile, { editing: true, saveMessage: '' }); drawStudent(); },
+  edit: () => { Object.assign(profile, { editing: true }); drawStudent(); },
   'cancel-edit': () => { profile.editing = false; drawStudent(); },
   pdf: pdfFromProfile,
   done: finishProcedure,

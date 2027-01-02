@@ -62,6 +62,9 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 
+builder.Services.AddHttpClient("PortfolioDrive", client => client.Timeout = TimeSpan.FromSeconds(20))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+
 var app = builder.Build();
 
 // Adds new tables to an existing database; the students in it stay as they are.
@@ -85,6 +88,7 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapAuthEndpoints();
+app.MapDriveSettingsEndpoints();
 app.MapAdminEndpoints();
 app.MapDbBackupEndpoints();
 app.MapDocumentEndpoints();

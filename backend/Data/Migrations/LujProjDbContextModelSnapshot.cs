@@ -101,6 +101,18 @@ namespace LujProj.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("GoogleDriveUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Qualifications")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Experiences")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Courses")
+                        .HasColumnType("text");
+
                     b.Property<string>("FilesFolderUrl")
                         .HasColumnType("text");
 

@@ -1,0 +1,35 @@
+#portfolio-main form { display: grid; gap: 14px; }
+#portfolio-main .ph { margin: 0; gap: 12px; flex-wrap: wrap; }
+#portfolio-main fieldset { min-width: 0; }
+#portfolio-main legend { font-size: 13px; font-weight: 700; padding-inline: 5px; }
+#portfolio-main .fr { display: grid; gap: 5px; margin: 0; min-width: 0; }
+#portfolio-main .fr > span { font-size: 12px; font-weight: 600; color: var(--muted); }
+#portfolio-main .fr > select { text-overflow: ellipsis; }
+.pf-fields, .pf-evidence { display: grid; gap: 13px; }
+.pf-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); }
+.pf-drive { grid-template-columns: 1fr 1fr auto; align-items: end; }
+.pf-evidence { grid-template-columns: 1fr 1fr; align-items: start; }
+.pf-buttons { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-block: 10px; }
+.pf-count { color: var(--muted); font-size: 12px; margin-inline-start: auto; }
+.pf-files { display: grid; gap: 5px; max-height: 360px; overflow: auto; color: var(--muted); }
+.pf-files label { display: flex; gap: 7px; align-items: center; padding: 7px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; color: var(--text); }
+.pf-status { padding: 10px 13px; background: #eff7f1; border: 1px solid var(--border); border-radius: 4px; }
+.pf-status.pf-error { background: #fff2f2; color: #951d2b; }
+@media (max-width: 720px) {
+  .pf-drive, .pf-evidence { grid-template-columns: 1fr; }
+}
+
+#portfolio-main .fr { align-content: start; }
+.pf-profile { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#portfolio-main .pf-profile input { min-height: 35px; }
+#portfolio-main .pf-profile input[readonly] { background: #f5f6f8; }
+.pf-background { border-block-start: 1px solid var(--border); margin-block-start: 16px; padding-block-start: 12px; }
+.pf-background > p { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+#portfolio-main .pf-background textarea { min-height: 58px; }
+#portfolio-main .pf-background small { color: var(--muted); font-size: 11px; line-height: 1.5; }
+@media (max-width: 900px) {
+  .pf-profile { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 540px) {
+  .pf-profile { grid-template-columns: minmax(0, 1fr); }
+}

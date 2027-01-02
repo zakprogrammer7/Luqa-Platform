@@ -28,6 +28,18 @@ public sealed class CreateStudentRequest
     [StringLength(2048)]
     public string? FilesFolderUrl { get; init; }
 
+    [StringLength(2048)]
+    public string? GoogleDriveUrl { get; init; }
+
+    [StringLength(4000)]
+    public string? Qualifications { get; init; }
+
+    [StringLength(4000)]
+    public string? Experiences { get; init; }
+
+    [StringLength(4000)]
+    public string? Courses { get; init; }
+
     [Required, MinLength(8), StringLength(256)]
     public string Password { get; init; } = string.Empty;
 }
@@ -58,6 +70,18 @@ public sealed class UpdateStudentRequest
     [StringLength(2048)]
     public string? FilesFolderUrl { get; init; }
 
+    [StringLength(2048)]
+    public string? GoogleDriveUrl { get; init; }
+
+    [StringLength(4000)]
+    public string? Qualifications { get; init; }
+
+    [StringLength(4000)]
+    public string? Experiences { get; init; }
+
+    [StringLength(4000)]
+    public string? Courses { get; init; }
+
     [MinLength(8), StringLength(256)]
     public string? Password { get; init; }
 
@@ -81,6 +105,10 @@ public sealed record StudentResponse(
     string? Notes,
     decimal Balance,
     string? FilesFolderUrl,
+    string? GoogleDriveUrl,
+    string? Qualifications,
+    string? Experiences,
+    string? Courses,
     string Email,
     string Password,
     IReadOnlyList<int> ProcedureIds)
@@ -95,6 +123,10 @@ public sealed record StudentResponse(
         student.Notes,
         student.Balance,
         student.FilesFolderUrl,
+        student.GoogleDriveUrl,
+        student.Qualifications,
+        student.Experiences,
+        student.Courses,
         student.Email,
         student.Password,
         student.Procedures.Select(item => item.Id).Order().ToArray());
