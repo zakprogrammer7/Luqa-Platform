@@ -89,6 +89,7 @@ app.UseRateLimiter();
 
 app.MapAuthEndpoints();
 app.MapDriveSettingsEndpoints();
+app.MapStudentWorkEndpoints();
 app.MapAdminEndpoints();
 app.MapDbBackupEndpoints();
 app.MapDocumentEndpoints();

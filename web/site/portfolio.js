@@ -1,4 +1,4 @@
-const standardGroups = {
+export const standardGroups = {
   "أدلة المعرفة المهنية": [
     "من مقالاتي في رحلة الدبلوم",
     "تحليل محتوى دروس",
@@ -53,6 +53,36 @@ export const portfolioFieldHints = Object.fromEntries(Object.entries(portfolioEx
 function driveFolderId(value) {
   return value.match(/^[\w-]+$/)?.[0] ??
     value.match(/^https:\/\/drive\.google\.com\/.*?(?:\/folders\/|[?&]id=)([\w-]+)/)?.[1];
+}
+
+export async function listPortfolioDriveFiles(folder) {
+  const folderId = driveFolderId(folder);
+  if (!folderId) throw new Error('جلب الأدلة يتطلب رابط مجلد Google Drive أو معرّفه.');
+  const queue = [{ id: folderId, path: '' }];
+  const seen = new Set();
+  const collected = new Map();
+  for (const { id, path } of queue) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    let pageToken;
+    do {
+      const params = new URLSearchParams({ folderId: id });
+      if (pageToken) params.set('pageToken', pageToken);
+      const response = await fetch(`/api/portfolio/drive-files?${params}`);
+      if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.message || error?.detail || 'تعذّر جلب ملفات Google Drive.');
+      }
+      const page = await response.json();
+      for (const file of page.files ?? []) {
+        const label = [path, file.name].filter(Boolean).join(' / ');
+        if (file.mimeType === 'application/vnd.google-apps.folder') queue.push({ id: file.id, path: label });
+        else collected.set(file.id, { ...file, label });
+      }
+      pageToken = page.nextPageToken;
+    } while (pageToken);
+  }
+  return [...collected.values()];
 }
 
 export function mountPortfolio(root, student) {
@@ -183,34 +213,7 @@ export function mountPortfolio(root, student) {
   }
 
   async function loadDrive() {
-    const folder = field('folder').value.trim();
-    const folderId = driveFolderId(folder);
-    if (!folderId) throw new Error('جلب الأدلة يتطلب رابط مجلد Google Drive أو معرّفه.');
-    const queue = [{ id: folderId, path: '' }];
-    const seen = new Set();
-    const collected = new Map();
-    for (const { id, path } of queue) {
-      if (seen.has(id)) continue;
-      seen.add(id);
-      let pageToken;
-      do {
-        const params = new URLSearchParams({ folderId: id });
-        if (pageToken) params.set('pageToken', pageToken);
-        const response = await fetch(`/api/portfolio/drive-files?${params}`);
-        if (!response.ok) {
-          const error = await response.json().catch(() => null);
-          throw new Error(error?.message || error?.detail || 'تعذّر جلب ملفات Google Drive.');
-        }
-        const page = await response.json();
-        for (const file of page.files ?? []) {
-          const label = [path, file.name].filter(Boolean).join(' / ');
-          if (file.mimeType === 'application/vnd.google-apps.folder') queue.push({ id: file.id, path: label });
-          else collected.set(file.id, { ...file, label });
-        }
-        pageToken = page.nextPageToken;
-      } while (pageToken);
-    }
-    files = [...collected.values()];
+    files = await listPortfolioDriveFiles(field('folder').value.trim());
     renderFiles();
     status.hidden = true;
     toast.success('ملفات Google Drive', `تم جلب ${files.length} ملفًا.`);

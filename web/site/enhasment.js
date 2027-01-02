@@ -2,6 +2,7 @@
 // Plain JavaScript. The data comes from the same API and the same browser extension as before.
 import { DrivePlan, cleanFolderName, splitLinks } from './drive-plan.model.js';
 import { ar } from './ar.js';
+import { hasStudentWork, mountStudentWork } from './student-work.js';
 import { mountPortfolio, portfolioFieldHints } from './portfolio.js';
 
 const root = document.getElementById('enhasment-main');
@@ -193,13 +194,13 @@ let visit = 0;
 function route() {
   if (!signedIn) return;
   if (location.hash === '#/admins' && session.isBase) { openAdminsPage(); return; }
-  const match = /^#(?:\/actions\/(\d+))?\/students(?:\/(\d+)(\/(?:drive-plan|portfolio))?)?$/.exec(location.hash);
+  const match = /^#(?:\/actions\/(\d+))?\/students(?:\/(\d+)(\/(?:drive-plan|portfolio|work))?)?$/.exec(location.hash);
   const action = location.hash === '#/actions' || !!(match?.[1] && match[2]);
   const id = match?.[2] ? Number(match[2]) : null;
   const procedureId = action && match ? Number(match[1]) : null;
-  if (match?.[3] === '/portfolio' && !action) { go(`#/students/${id}`); return; }
+  if (['/portfolio', '/work'].includes(match?.[3]) && !action) { go(`#/students/${id}`); return; }
   if (!can(action ? 'procedures' : 'students')) { openFirstPage(); return; }
-  page = { name: match?.[3] === '/portfolio' ? 'portfolio' : match?.[3] ? 'plan' : id ? 'student' : action ? 'actions' : 'students', id, procedureId, base: action ? `#/actions/${procedureId}/students` : '#/students', back: action ? '#/actions' : '#/students' };
+  page = { name: match?.[3] ? (match[3] === '/drive-plan' ? 'plan' : match[3].slice(1)) : id ? 'student' : action ? 'actions' : 'students', id, procedureId, base: action ? `#/actions/${procedureId}/students` : '#/students', back: action ? '#/actions' : '#/students' };
   visit++;
   document.querySelectorAll('.ov[data-en]').forEach((item) => item.remove());
   const tab = action ? 'pg-reports' : 'pg-management';
@@ -213,7 +214,7 @@ function route() {
   actionsRoot.scrollTop = 0;
   if (page.name === 'actions') openActionsPage();
   else if (page.name === 'plan') openPlanPage();
-  else if (page.name === 'student' || page.name === 'portfolio') openStudentPage();
+  else if (['student', 'portfolio', 'work'].includes(page.name)) openStudentPage();
   else openStudentsPage();
 }
 const go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
@@ -417,6 +418,14 @@ async function openStudentPage() {
       root.innerHTML = `${backLink(`${page.base}/${page.id}`, 'العودة إلى بطاقة الطالب')}
         <div id="portfolio-main"></div>`;
       mountPortfolio(root.querySelector('#portfolio-main'), student);
+    } else if (page.name === 'work') {
+      const procedure = procedures.find(item => item.id === page.procedureId);
+      if (!hasStudentWork(procedure)) { go(`${page.base}/${page.id}`); return; }
+      root.innerHTML = `${backLink('#/actions', 'Back to actions')}<div id="student-work-main" dir="rtl"></div>`;
+      mountStudentWork(root.querySelector('#student-work-main'), student, procedure,
+        procedures.find(item => item.code === ASSESSMENT), {
+          api, esc, saveBlob, copyText, articleId: procedures.find(item => item.code === 'article')?.id, complete: () => markDone(student.id, procedure.id)
+        });
     } else drawStudent();
   } catch (error) {
     if (mine === visit) loadFailed(error.message);
@@ -443,6 +452,7 @@ function drawStudent() {
       <div class="kpi en-balance"><div class="kv"><bdi>${money(student.balance)}</bdi></div><div class="kl">${T('Balance')}</div></div></div>
     ${procedure ? `<div class="card en-procedure"><div class="en-grow"><b dir="auto">${esc(procedure.name)}</b>
         ${done.includes(procedure) ? '' : `<p>${procedure.code === ASSESSMENT ? 'يُسجَّل كمُنجز وحده بعد رفع الملفات وأداة التقييم إلى Drive.' : 'عند الانتهاء من هذا الإجراء لهذا الطالب، اضغط «تم الإنجاز».'}</p>`}</div>
+        ${hasStudentWork(procedure) ? `<a class="btn btn-n" href="${page.base}/${student.id}/work">فتح الإجراء</a>` : ''}
         ${isPortfolio(procedure) ? `<a class="btn btn-n" href="${page.base}/${student.id}/portfolio">فتح ملف الإنجاز</a>` : ''}
         ${done.includes(procedure) ? '<span class="b b-g">✓ مُنجز</span>' : procedure.code === ASSESSMENT ? '' : '<button class="btn btn-g" data-act="done">تم الإنجاز</button>'}</div>` : ''}
     <div class="en-acts">
@@ -1016,12 +1026,12 @@ async function openStudentPicker(procedureId) {
     const person = event.target.closest('[data-student]');
     if (!person) return;
     close();
-    go(`#/actions/${procedureId}/students/${person.dataset.student}${isPortfolio(procedure) ? '/portfolio' : ''}`);
+    go(`#/actions/${procedureId}/students/${person.dataset.student}${isPortfolio(procedure) ? '/portfolio' : hasStudentWork(procedure) ? '/work' : ''}`);
   });
   try {
     const all = await api('GET', '/students', undefined, { fallback: 'Students could not be loaded.' });
     total = all.length;
-    students = all.filter((item) => !item.procedureIds.includes(procedureId));
+    students = hasStudentWork(procedure) ? all : all.filter((item) => !item.procedureIds.includes(procedureId));
     draw();
   } catch (error) {
     people.innerHTML = errorBox(error.message);
